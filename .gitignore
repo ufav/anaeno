@@ -1,0 +1,23 @@
+# Python
+# Virtual environment
+/back/venv
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/
+
+# FastAPI
+/back/__pycache__/
+/back/.env
+/back/.env.local
+
+# MinIO data
+/back/data/
+
+# JavaScript (React/Vite)
+/front/node_modules
+/front/dist
+/front/.vite
+.DS_Store
