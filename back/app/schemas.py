@@ -40,3 +40,38 @@ class ProjectResponse(BaseModel):
 
 class ProjectListResponse(BaseModel):
     projects: list[ProjectResponse]
+
+class FileResponse(BaseModel):
+    id: UUID
+    name: str
+    directory_id: Optional[UUID]
+    size_bytes: int
+    current_version: int
+    created_at: datetime
+    created_by_user_id: UUID
+    class Config:
+        from_attributes = True
+
+class FileVersionResponse(BaseModel):
+    id: UUID
+    file_id: UUID
+    version_number: int
+    file_path: str
+    size_bytes: int
+    created_at: datetime
+    created_by_user_id: UUID
+    class Config:
+        from_attributes = True
+
+class DirectoryCreate(BaseModel):
+    name: str
+    parent_id: Optional[UUID] = None
+
+class DirectoryResponse(BaseModel):
+    id: UUID
+    name: str
+    parent_id: Optional[UUID]
+    project_id: UUID
+    created_at: datetime
+    class Config:
+        from_attributes = True

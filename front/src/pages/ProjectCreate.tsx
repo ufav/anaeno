@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { projects } from '../api';
-import { TextField, Button, Box, Typography, Alert, Paper } from '@mui/material';
+import { TextField, Button, Box, Typography, Alert } from '@mui/material';
 
 interface ProjectCreateProps {
   onProjectCreated: () => void;
@@ -11,64 +11,111 @@ const ProjectCreate: React.FC<ProjectCreateProps> = ({ onProjectCreated }) => {
   const [description, setDescription] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleCreateProject = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
     setIsError(false);
+    setLoading(true);
+
+    if (!name.trim()) {
+      setIsError(true);
+      setMessage('Название проекта обязательно для заполнения.');
+      setLoading(false);
+      return;
+    }
+
     try {
-      await projects.createProject({ name, description });
+      await projects.createProject({ 
+        name: name.trim(), 
+        description: description.trim() || undefined 
+      });
       setMessage('Проект успешно создан!');
+      setName('');
+      setDescription('');
       onProjectCreated();
     } catch (error: any) {
       setIsError(true);
       setMessage(`Ошибка создания проекта: ${error.response?.data?.detail || 'Неизвестная ошибка'}`);
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <Paper elevation={3} sx={{ p: 4, mt: 4 }}>
-      <Typography component="h1" variant="h5" align="center">
-        Создать новый проект
+    <Box sx={{ 
+      bgcolor: 'white', 
+      p: 4, 
+      borderRadius: 2, 
+      boxShadow: 1 
+    }}>
+      <Typography variant="h5" component="h2" gutterBottom color="primary">
+        🚀 Создать новый проект
       </Typography>
-      <Box component="form" onSubmit={handleCreateProject} noValidate sx={{ mt: 1 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        Заполните информацию о новом проекте
+      </Typography>
+      
+      <Box component="form" onSubmit={handleSubmit} noValidate>
         <TextField
           margin="normal"
           required
           fullWidth
-          id="name"
+          id="projectName"
           label="Название проекта"
-          name="name"
+          name="projectName"
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
+          disabled={loading}
+            sx={{ mb: 2 }}
         />
         <TextField
           margin="normal"
           fullWidth
-          multiline
-          rows={4}
-          id="description"
+          id="projectDescription"
           label="Описание проекта"
-          name="description"
+          name="projectDescription"
+          multiline
+          rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
+          disabled={loading}
+            sx={{ mb: 3 }}
         />
-        <Button
-          type="submit"
-          fullWidth
-          variant="contained"
-          sx={{ mt: 3, mb: 2 }}
-        >
-          Создать
-        </Button>
+        <Box sx={{ 
+          display: 'flex', 
+          gap: 2, 
+          flexWrap: 'wrap',
+          justifyContent: { xs: 'center', sm: 'flex-start' }
+        }}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            size="large"
+            sx={{ minWidth: 150 }}
+          >
+            {loading ? 'Создание...' : 'Создать проект'}
+          </Button>
+          <Button
+            variant="outlined"
+            onClick={onProjectCreated}
+            disabled={loading}
+            size="large"
+            sx={{ minWidth: 100 }}
+          >
+            Отмена
+          </Button>
+        </Box>
+        {message && (
+          <Alert severity={isError ? 'error' : 'success'} sx={{ mt: 3 }}>
+            {message}
+          </Alert>
+        )}
       </Box>
-      {message && (
-        <Alert severity={isError ? 'error' : 'success'} sx={{ mt: 2 }}>
-          {message}
-        </Alert>
-      )}
-    </Paper>
+    </Box>
   );
 };
 

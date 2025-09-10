@@ -35,9 +35,11 @@ class FileModel(Base):
     __tablename__ = "files"
     id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(255), nullable=False)
+    project_id = Column(PG_UUID(as_uuid=True), ForeignKey("projects.id"), nullable=False)
     directory_id = Column(PG_UUID(as_uuid=True), ForeignKey("directories.id"))
     file_path = Column(Text, nullable=False)
     size_bytes = Column(BigInteger, nullable=False)
+    current_version = Column(Integer, nullable=False, default=1)
     created_at = Column(TIMESTAMP(timezone=True), default=datetime.now(timezone.utc))
     created_by_user_id = Column(PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
 
