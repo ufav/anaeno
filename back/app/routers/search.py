@@ -22,7 +22,6 @@ def search_all(
     db: Session = Depends(get_db)
 ):
     """Универсальный поиск по файлам, проектам и папкам"""
-    print(f"🔍 Поиск: '{q}' для пользователя {current_user.username}")
     
     # Базовые условия для проектов пользователя
     user_projects = db.query(ProjectModel).filter(
@@ -82,7 +81,6 @@ def search_all(
     # Подсчитываем общее количество результатов
     total_results = len(files) + len(projects) + len(directories)
     
-    print(f"✅ Найдено: {len(files)} файлов, {len(projects)} проектов, {len(directories)} папок")
     
     return {
         "query": q,
@@ -101,7 +99,6 @@ def search_files(
     db: Session = Depends(get_db)
 ):
     """Поиск только по файлам"""
-    print(f"🔍 Поиск файлов: '{q}' в проекте {project_id}")
     
     # Определяем проекты для поиска
     if project_id:
@@ -144,7 +141,6 @@ def search_files(
         )
     
     files = file_query.limit(100).all()
-    print(f"✅ Найдено {len(files)} файлов")
     
     return [FileResponse.model_validate(file) for file in files]
 
@@ -155,7 +151,6 @@ def search_projects(
     db: Session = Depends(get_db)
 ):
     """Поиск только по проектам"""
-    print(f"🔍 Поиск проектов: '{q}'")
     
     projects = db.query(ProjectModel).filter(
         ProjectModel.created_by_user_id == current_user.id,
@@ -165,7 +160,6 @@ def search_projects(
         )
     ).limit(50).all()
     
-    print(f"✅ Найдено {len(projects)} проектов")
     return [ProjectResponse.model_validate(project) for project in projects]
 
 @router.get("/search/directories", response_model=List[DirectoryResponse])
@@ -176,7 +170,6 @@ def search_directories(
     db: Session = Depends(get_db)
 ):
     """Поиск только по папкам"""
-    print(f"🔍 Поиск папок: '{q}' в проекте {project_id}")
     
     # Определяем проекты для поиска
     if project_id:
@@ -206,5 +199,4 @@ def search_directories(
         DirectoryModel.name.ilike(f"%{q}%")
     ).limit(100).all()
     
-    print(f"✅ Найдено {len(directories)} папок")
     return [DirectoryResponse.model_validate(directory) for directory in directories]

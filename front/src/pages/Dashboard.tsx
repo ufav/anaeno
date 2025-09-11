@@ -1,16 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { users, projects } from '../api';
-import type { UserResponse, ProjectResponse } from '../api.d';
+import React, { useEffect } from 'react';
+import { observer } from 'mobx-react-lite';
+import { appStore, apiStore } from '../stores';
 import {
   Box,
   Typography,
   CircularProgress,
   Alert,
-  List,
-  ListItem,
-  ListItemText,
   Paper,
-  Button
+  Button,
+  Chip
 } from '@mui/material';
 import { CloudUpload } from '@mui/icons-material';
 import ProjectCreate from './ProjectCreate';
@@ -19,181 +17,137 @@ interface DashboardProps {
   onSelectProject: (projectId: string) => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ onSelectProject }) => {
-  console.log('=== Dashboard рендерится ===');
-  console.log('onSelectProject:', typeof onSelectProject);
-  const [userData, setUserData] = useState<UserResponse | null>(null);
-  const [userProjects, setUserProjects] = useState<ProjectResponse[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  
-  console.log('Состояние Dashboard:', { userData, userProjects, loading, error });
+const Dashboard: React.FC<DashboardProps> = observer(({ onSelectProject }) => {
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        // Загружаем данные пользователя и проекты
+        await Promise.all([
+          apiStore.getMe(),
+          apiStore.getProjects().then(projects => {
+            appStore.setProjects(projects);
+          })
+        ]);
+      } catch (error) {
+        console.error('Ошибка при загрузке данных:', error);
+      }
+    };
 
-  const fetchData = async () => {
+    loadData();
+  }, []);
+
+  const handleProjectCreated = async () => {
     try {
-      console.log('Начинаем загрузку данных...');
-      const userRes = await users.getMe();
-      console.log('Пользователь загружен:', userRes.data);
-      setUserData(userRes.data);
-      
-      const projectsRes = await projects.getProjects();
-      console.log('Ответ от API проектов:', projectsRes);
-      console.log('Загруженные проекты:', projectsRes.data.projects);
-      console.log('Количество проектов:', projectsRes.data.projects.length);
-      setUserProjects(projectsRes.data.projects);
-    } catch (err: any) {
-      console.error('Ошибка при получении данных:', err);
-      setError(err.response?.data?.detail || 'Не удалось загрузить данные.');
-    } finally {
-      setLoading(false);
+      // Обновляем список проектов после создания нового
+      const projects = await apiStore.getProjects();
+      appStore.setProjects(projects);
+      // Закрываем форму создания проекта
+      appStore.setShowCreateForm(false);
+    } catch (error) {
+      console.error('Ошибка при обновлении проектов:', error);
     }
   };
 
-  useEffect(() => {
-    fetchData();
-  }, []);
-
-  const handleProjectCreated = () => {
-    setShowCreateForm(false);
-    fetchData(); // Обновляем список проектов после создания нового
-  };
-
-  console.log('=== Рендер Dashboard ===');
-  console.log('loading:', loading);
-  console.log('error:', error);
-  console.log('userProjects:', userProjects);
-
-  if (loading) {
-    console.log('Показываем загрузку');
+  if (apiStore.loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
         <CircularProgress />
       </Box>
     );
   }
 
-  if (error) {
-    console.log('Показываем ошибку:', error);
+  if (apiStore.error) {
     return (
-      <Box sx={{ mt: 4 }}>
-        <Alert severity="error">{error}</Alert>
-      </Box>
+      <Alert severity="error" sx={{ mb: 2 }}>
+        {apiStore.error}
+      </Alert>
     );
   }
 
   return (
-    <Box sx={{ mt: 4 }}>
-      {/* Тестовая кнопка */}
-      <Button 
-        variant="contained" 
-        color="secondary" 
-        onClick={() => {
-          console.log('=== ТЕСТ КНОПКА НАЖАТА ===');
-          console.log('onSelectProject функция:', onSelectProject);
-          onSelectProject('test-project-id');
-        }}
-        sx={{ mb: 2 }}
-      >
-        ТЕСТ: Перейти к проекту
-      </Button>
-      
-      <Typography variant="h4" component="h2" gutterBottom>
-        Добро пожаловать, {userData?.username || 'пользователь'}!
-      </Typography>
-      <Typography variant="body1">
-        Это ваша панель управления.
-      </Typography>
-      <Box sx={{ mt: 4, mb: 2, display: 'flex', gap: 2 }}>
-        <Button 
-          variant="contained" 
-          onClick={() => setShowCreateForm(true)}
-          startIcon={<CloudUpload />}
-          size="large"
-        >
-          Создать новый проект
-        </Button>
-        {userProjects && userProjects.length > 0 && (
-          <Button 
-            variant="outlined" 
-            onClick={() => {
-              console.log('Тест навигации - клик по первому проекту');
-              onSelectProject(userProjects[0].id);
-            }}
-            size="large"
-          >
-            Тест навигации (первый проект)
-          </Button>
-        )}
+    <Box sx={{ maxWidth: 1200, mx: 'auto', p: 3 }}>
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h4" component="h1" gutterBottom>
+          Добро пожаловать, {apiStore.user?.username || 'Пользователь'}!
+        </Typography>
+        <Typography variant="h6" color="text.secondary" gutterBottom>
+          Это ваша панель управления проектами
+        </Typography>
       </Box>
-      {showCreateForm && <ProjectCreate onProjectCreated={handleProjectCreated} />}
 
-      <Typography variant="h5" component="h3" sx={{ mt: 4, mb: 2 }}>
-        Ваши проекты
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Нажмите на проект, чтобы просмотреть его детали и управлять файлами
-      </Typography>
-      {userProjects && userProjects.length > 0 ? (
-        <Paper elevation={2} sx={{ p: 2 }}>
-          {console.log('Рендерим проекты:', userProjects)}
-          {userProjects.map((project) => (
-            <Button
-              key={project.id}
-              fullWidth
-              variant="outlined"
-              onClick={() => {
-                console.log('Клик по проекту:', project.id, project.name);
-                onSelectProject(project.id);
-              }}
-              sx={{ 
-                p: 2,
-                mb: 2,
-                textAlign: 'left',
-                justifyContent: 'flex-start',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                height: 'auto',
-                '&:hover': { 
-                  backgroundColor: 'action.hover',
-                  transform: 'translateX(4px)',
-                  borderColor: 'primary.main',
-                  boxShadow: 1
-                }
-              }}
-            >
-              <Typography variant="h6" color="primary" sx={{ mb: 1 }}>
-                {project.name}
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                {project.description || 'Нет описания'}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Создан: {new Date(project.created_at).toLocaleDateString()}
-              </Typography>
-            </Button>
-          ))}
-        </Paper>
-      ) : (
-        <Paper elevation={2} sx={{ p: 4, textAlign: 'center' }}>
+      <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography variant="h5" component="h2">
+          Мои проекты
+        </Typography>
+        <Button
+          variant="contained"
+          startIcon={<CloudUpload />}
+          onClick={() => appStore.setShowCreateForm(true)}
+          sx={{ minWidth: 200 }}
+        >
+          Создать проект
+        </Button>
+      </Box>
+
+      {appStore.projects.length === 0 ? (
+        <Paper sx={{ p: 4, textAlign: 'center', bgcolor: 'grey.50' }}>
           <Typography variant="h6" color="text.secondary" gutterBottom>
             У вас пока нет проектов
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Создайте свой первый проект, чтобы начать работу с файлами
+            Создайте свой первый проект, чтобы начать работу
           </Typography>
-          <Button 
-            variant="contained" 
-            size="large"
-            onClick={() => setShowCreateForm(true)}
+          <Button
+            variant="contained"
             startIcon={<CloudUpload />}
+            onClick={() => appStore.setShowCreateForm(true)}
           >
-            Создать первый проект
+            Создать проект
           </Button>
         </Paper>
+      ) : (
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 3 }}>
+          {appStore.projects.map((project) => (
+            <Paper
+              key={project.id}
+              elevation={2}
+              sx={{
+                p: 3,
+                cursor: 'pointer',
+                transition: 'all 0.2s ease-in-out',
+                '&:hover': {
+                  elevation: 4,
+                  transform: 'translateY(-2px)',
+                },
+              }}
+              onClick={() => onSelectProject(project.id)}
+            >
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="h6" component="h3" gutterBottom>
+                  {project.name}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  {project.description || 'Без описания'}
+                </Typography>
+                <Chip
+                  label={`Создан: ${new Date(project.created_at).toLocaleDateString('ru-RU')}`}
+                  size="small"
+                  variant="outlined"
+                />
+              </Box>
+            </Paper>
+          ))}
+        </Box>
+      )}
+
+      {/* Форма создания проекта */}
+      {appStore.showCreateForm && (
+        <ProjectCreate
+          onProjectCreated={handleProjectCreated}
+        />
       )}
     </Box>
   );
-};
+});
 
 export default Dashboard;

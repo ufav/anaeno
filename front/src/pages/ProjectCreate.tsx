@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { projects } from '../api';
+import { observer } from 'mobx-react-lite';
+import { apiStore } from '../stores';
 import { TextField, Button, Box, Typography, Alert } from '@mui/material';
 
 interface ProjectCreateProps {
   onProjectCreated: () => void;
 }
 
-const ProjectCreate: React.FC<ProjectCreateProps> = ({ onProjectCreated }) => {
+const ProjectCreate: React.FC<ProjectCreateProps> = observer(({ onProjectCreated }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -27,10 +28,7 @@ const ProjectCreate: React.FC<ProjectCreateProps> = ({ onProjectCreated }) => {
     }
 
     try {
-      await projects.createProject({ 
-        name: name.trim(), 
-        description: description.trim() || undefined 
-      });
+      await apiStore.createProject(name.trim(), description.trim() || '');
       setMessage('Проект успешно создан!');
       setName('');
       setDescription('');
@@ -117,6 +115,6 @@ const ProjectCreate: React.FC<ProjectCreateProps> = ({ onProjectCreated }) => {
       </Box>
     </Box>
   );
-};
+});
 
 export default ProjectCreate;

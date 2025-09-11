@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { observer } from 'mobx-react-lite';
 import {
   Box,
   Dialog,
@@ -29,9 +30,11 @@ import {
   InsertDriveFile,
   Close,
   FilterList,
+  Visibility,
 } from '@mui/icons-material';
-import { search } from '../api';
-import type { SearchResults, FileResponse, ProjectResponse, DirectoryResponse } from '../api.d';
+import { appStore, apiStore } from '../stores';
+import FilePreview from './FilePreview';
+import type { FileResponse, ProjectResponse, DirectoryResponse } from '../api.d';
 
 interface SearchModalProps {
   open: boolean;
@@ -41,7 +44,7 @@ interface SearchModalProps {
   onDirectoryClick?: (directory: DirectoryResponse) => void;
 }
 
-const SearchModal: React.FC<SearchModalProps> = ({
+const SearchModal: React.FC<SearchModalProps> = observer(({
   open,
   onClose,
   onFileClick,
@@ -50,13 +53,12 @@ const SearchModal: React.FC<SearchModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [results, setResults] = useState<SearchResults | null>(null);
   const [fileTypes, setFileTypes] = useState<string>('');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
   const [showFilters, setShowFilters] = useState(false);
+  const [previewFile, setPreviewFile] = useState<FileResponse | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
 
   const fileTypeOptions = [
     { value: 'pdf', label: 'PDF' },
@@ -69,28 +71,17 @@ const SearchModal: React.FC<SearchModalProps> = ({
 
   const performSearch = async () => {
     if (!query.trim()) {
-      setResults(null);
+      appStore.setSearchResults(null);
       setActiveTab(0);
       return;
     }
 
-    setLoading(true);
-    setError(null);
-
     try {
-      const response = await search.searchAll(
-        query,
-        fileTypes || undefined,
-        dateFrom || undefined,
-        dateTo || undefined
-      );
-      setResults(response.data);
+      const results = await apiStore.search(query);
+      appStore.setSearchResults(results);
       setActiveTab(0); // Сбрасываем на первую вкладку при новом поиске
     } catch (err: any) {
-      setError(`Ошибка поиска: ${err.response?.data?.detail || 'Неизвестная ошибка'}`);
       console.error('Ошибка поиска:', err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -100,9 +91,8 @@ const SearchModal: React.FC<SearchModalProps> = ({
         performSearch();
       } else {
         // Если поисковая строка пустая, очищаем результаты
-        setResults(null);
+        appStore.setSearchResults(null);
         setActiveTab(0);
-        setError(null);
       }
     }, 300); // Задержка 300мс для дебаунса
 
@@ -131,6 +121,16 @@ const SearchModal: React.FC<SearchModalProps> = ({
     }
   };
 
+  const handlePreviewFile = (file: FileResponse) => {
+    setPreviewFile(file);
+    setShowPreview(true);
+  };
+
+  const handleClosePreview = () => {
+    setShowPreview(false);
+    setPreviewFile(null);
+  };
+
   const clearFilters = () => {
     setFileTypes('');
     setDateFrom('');
@@ -142,7 +142,7 @@ const SearchModal: React.FC<SearchModalProps> = ({
   };
 
   const renderFiles = () => {
-    if (!results?.files.length) {
+    if (!appStore.searchResults?.files.length) {
       return (
         <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
           Файлы не найдены
@@ -152,15 +152,15 @@ const SearchModal: React.FC<SearchModalProps> = ({
 
     return (
       <List>
-        {results.files.map((file) => (
+        {appStore.searchResults.files.map((file) => (
           <ListItem
             key={file.id}
             component="div"
-            onClick={() => handleFileClick(file)}
             sx={{ 
               borderRadius: 1, 
               mb: 1,
-              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
               '&:hover': {
                 backgroundColor: 'action.hover'
               }
@@ -170,14 +170,27 @@ const SearchModal: React.FC<SearchModalProps> = ({
             <ListItemText
               primary={file.name}
               secondary={`${(file.size_bytes / 1024).toFixed(1)} КБ • ${new Date(file.created_at).toLocaleDateString()}`}
+              onClick={() => handleFileClick(file)}
+              sx={{ cursor: 'pointer', flexGrow: 1 }}
             />
-            <Box sx={{ ml: 'auto' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <Chip
                 label={`v${file.current_version}`}
                 size="small"
                 color="primary"
                 variant="outlined"
               />
+              <IconButton
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handlePreviewFile(file);
+                }}
+                color="info"
+                size="small"
+                title="Предварительный просмотр"
+              >
+                <Visibility fontSize="small" />
+              </IconButton>
             </Box>
           </ListItem>
         ))}
@@ -186,7 +199,7 @@ const SearchModal: React.FC<SearchModalProps> = ({
   };
 
   const renderProjects = () => {
-    if (!results?.projects.length) {
+    if (!appStore.searchResults?.projects.length) {
       return (
         <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
           Проекты не найдены
@@ -196,7 +209,7 @@ const SearchModal: React.FC<SearchModalProps> = ({
 
     return (
       <List>
-        {results.projects.map((project) => (
+        {appStore.searchResults.projects.map((project) => (
           <ListItem
             key={project.id}
             component="div"
@@ -222,7 +235,7 @@ const SearchModal: React.FC<SearchModalProps> = ({
   };
 
   const renderDirectories = () => {
-    if (!results?.directories.length) {
+    if (!appStore.searchResults?.directories.length) {
       return (
         <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
           Папки не найдены
@@ -232,7 +245,7 @@ const SearchModal: React.FC<SearchModalProps> = ({
 
     return (
       <List>
-        {results.directories.map((directory) => (
+        {appStore.searchResults.directories.map((directory) => (
           <ListItem
             key={directory.id}
             component="div"
@@ -263,6 +276,9 @@ const SearchModal: React.FC<SearchModalProps> = ({
       onClose={onClose}
       maxWidth="md"
       fullWidth
+      disableEnforceFocus
+      disableAutoFocus
+      disableRestoreFocus
       sx={{ 
         '& .MuiDialog-paper': { 
           height: '80vh' 
@@ -371,49 +387,49 @@ const SearchModal: React.FC<SearchModalProps> = ({
         )}
 
         {/* Результаты поиска */}
-        {loading && (
+        {apiStore.loading && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress />
           </Box>
         )}
 
-        {error && (
+        {apiStore.error && (
           <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
+            {apiStore.error}
           </Alert>
         )}
 
-        {results && !loading && (
+        {appStore.searchResults && !apiStore.loading && (
           <>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="subtitle1">
-                Найдено результатов: {results.total_results}
+                Найдено результатов: {(appStore.searchResults?.files.length || 0) + (appStore.searchResults?.projects.length || 0) + (appStore.searchResults?.directories.length || 0)}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                По запросу: "{results.query}"
+                По запросу: "{query}"
               </Typography>
             </Box>
 
-            {results.total_results > 0 ? (
+            {(appStore.searchResults?.files.length || 0) + (appStore.searchResults?.projects.length || 0) + (appStore.searchResults?.directories.length || 0) > 0 ? (
               <>
                 <Tabs value={activeTab} onChange={handleTabChange} sx={{ mb: 2 }}>
-                  {results.files.length > 0 && (
-                    <Tab label={`Файлы (${results.files.length})`} />
+                  {appStore.searchResults?.files.length > 0 && (
+                    <Tab label={`Файлы (${appStore.searchResults.files.length})`} />
                   )}
-                  {results.projects.length > 0 && (
-                    <Tab label={`Проекты (${results.projects.length})`} />
+                  {appStore.searchResults?.projects.length > 0 && (
+                    <Tab label={`Проекты (${appStore.searchResults.projects.length})`} />
                   )}
-                  {results.directories.length > 0 && (
-                    <Tab label={`Папки (${results.directories.length})`} />
+                  {appStore.searchResults?.directories.length > 0 && (
+                    <Tab label={`Папки (${appStore.searchResults.directories.length})`} />
                   )}
                 </Tabs>
 
             <Box sx={{ height: 400, overflow: 'auto' }}>
               {(() => {
                 const tabs = [];
-                if (results.files.length > 0) tabs.push('files');
-                if (results.projects.length > 0) tabs.push('projects');
-                if (results.directories.length > 0) tabs.push('directories');
+                if (appStore.searchResults?.files.length > 0) tabs.push('files');
+                if (appStore.searchResults?.projects.length > 0) tabs.push('projects');
+                if (appStore.searchResults?.directories.length > 0) tabs.push('directories');
                 
                 const currentTab = tabs[activeTab];
                 
@@ -436,20 +452,27 @@ const SearchModal: React.FC<SearchModalProps> = ({
               </>
             ) : (
               <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-                По запросу "{results.query}" ничего не найдено
+                По запросу "{query}" ничего не найдено
               </Typography>
             )}
           </>
         )}
 
-        {!query && !loading && (
+        {!query && !apiStore.loading && (
           <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
             Введите поисковый запрос для начала поиска
           </Typography>
         )}
       </DialogContent>
+      {/* Предварительный просмотр файла */}
+      <FilePreview
+        open={showPreview}
+        onClose={handleClosePreview}
+        file={previewFile}
+        projectId={previewFile?.project_id || ''}
+      />
     </Dialog>
   );
-};
+});
 
 export default SearchModal;

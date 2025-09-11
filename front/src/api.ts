@@ -1,5 +1,9 @@
 import axios from 'axios';
-import type { ProjectResponse, UserResponse, FileResponse, DirectoryResponse, FileVersionResponse } from './api.d';
+import type { 
+  ProjectResponse, UserResponse, FileResponse, DirectoryResponse, FileVersionResponse,
+  UserPermissionResponse, PermissionResponse, PermissionCreate, PermissionUpdate, PermissionCheckResponse,
+  FileMetadataUpdate, ActivityLogResponse, ActivityLogListResponse, ActivityLogSummary
+} from './api.d';
 
 const API_URL = 'http://127.0.0.1:8000';
 
@@ -25,6 +29,8 @@ export const auth = {
 
 export const users = {
   getMe: () => api.get<UserResponse>('/auth/users/me'),
+  getUserByEmail: (email: string) => api.get<UserResponse>(`/users/by-email/${email}`),
+  searchUsers: (query: string, limit: number = 10) => api.get<UserResponse[]>(`/users/search?query=${encodeURIComponent(query)}&limit=${limit}`),
 };
 
 export const projects = {
@@ -56,6 +62,12 @@ export const files = {
     }),
   deleteFile: (projectId: string, fileId: string) => 
     api.delete(`/projects/${projectId}/files/${fileId}`),
+  moveFile: (projectId: string, fileId: string, targetDirectoryId: string | null) =>
+    api.patch(`/projects/${projectId}/files/${fileId}`, { 
+      directory_id: targetDirectoryId 
+    }),
+  updateMetadata: (projectId: string, fileId: string, metadata: FileMetadataUpdate) =>
+    api.patch<FileResponse>(`/projects/${projectId}/files/${fileId}/metadata`, metadata),
 };
 
 export const fileVersions = {
@@ -108,6 +120,55 @@ export const search = {
     if (projectId) params.append('project_id', projectId);
     return api.get<DirectoryResponse[]>(`/search/search/directories?${params.toString()}`);
   },
+};
+
+// API для работы с правами доступа
+export const permissions = {
+  getResourcePermissions: (resourceType: string, resourceId: string) =>
+    api.get<UserPermissionResponse[]>(`/permissions/${resourceType}/${resourceId}/users`),
+  
+  grantPermission: (permissionData: PermissionCreate) =>
+    api.post<PermissionResponse>('/permissions/grant', permissionData),
+  
+  updatePermission: (permissionId: string, permissionData: PermissionUpdate) =>
+    api.put<PermissionResponse>(`/permissions/${permissionId}`, permissionData),
+  
+  revokePermission: (permissionId: string) =>
+    api.delete(`/permissions/${permissionId}`),
+  
+  revokeUserPermission: (resourceType: string, resourceId: string, userId: string) =>
+    api.delete(`/permissions/${resourceType}/${resourceId}/users/${userId}`),
+  
+  checkPermission: (resourceType: string, resourceId: string) =>
+    api.get<PermissionCheckResponse>(`/permissions/check/${resourceType}/${resourceId}`),
+};
+
+export const activityLogs = {
+  getActivityLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    user_id?: string;
+    resource_type?: string;
+    action_type?: string;
+    resource_id?: string;
+  }) => api.get<ActivityLogListResponse>('/activity-logs', { params }),
+  
+  getMyActivityLogs: (params?: {
+    page?: number;
+    page_size?: number;
+    resource_type?: string;
+    action_type?: string;
+  }) => api.get<ActivityLogListResponse>('/activity-logs/my', { params }),
+  
+  getActivitySummary: (days?: number) =>
+    api.get<ActivityLogSummary>('/activity-logs/summary', { 
+      params: { days } 
+    }),
+  
+  getResourceActivityLogs: (resourceType: string, resourceId: string, params?: {
+    page?: number;
+    page_size?: number;
+  }) => api.get<ActivityLogListResponse>(`/activity-logs/resource/${resourceType}/${resourceId}`, { params }),
 };
 
 export default api;

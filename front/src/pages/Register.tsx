@@ -36,59 +36,89 @@ const Register: React.FC<RegisterProps> = ({ onRegisterSuccess }) => {
   };
 
   return (
-    <Box sx={{ mt: 4, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <Typography component="h1" variant="h5">
-        Регистрация
-      </Typography>
-      <Box component="form" onSubmit={handleRegister} noValidate sx={{ mt: 1 }}>
-        <TextField
-          margin="normal"
-          required
-          fullWidth
-          id="username"
-          label="Имя пользователя"
-          name="username"
-          autoComplete="username"
-          autoFocus
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <TextField
-          margin="normal"
-          required
-          fullWidth
-          id="email"
-          label="Email адрес"
-          name="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <TextField
-          margin="normal"
-          required
-          fullWidth
-          name="password"
-          label="Пароль"
-          type="password"
-          id="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <Button
-          type="submit"
-          fullWidth
-          variant="contained"
-          sx={{ mt: 3, mb: 2 }}
-        >
-          Зарегистрироваться
-        </Button>
-        {message && (
-          <Alert severity={isError ? 'error' : 'success'} sx={{ mt: 2 }}>
-            {message}
-          </Alert>
-        )}
+    <Box sx={{ 
+      display: 'flex', 
+      justifyContent: 'center', 
+      alignItems: 'center',
+      minHeight: 'calc(100vh - 200px)',
+      py: 4,
+      width: '100%'
+    }}>
+      <Box sx={{ 
+        width: '100%', 
+        maxWidth: 500,
+        bgcolor: 'white',
+        borderRadius: 3,
+        boxShadow: 3,
+        p: 4
+      }}>
+        <Box sx={{ textAlign: 'center', mb: 4 }}>
+          <Typography variant="h3" component="h1" color="primary" gutterBottom>
+            Регистрация
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Создайте новый аккаунт для работы с проектами
+          </Typography>
+        </Box>
+        
+        <Box component="form" onSubmit={handleRegister} noValidate>
+          <TextField
+            margin="normal"
+            required
+            fullWidth
+            id="username"
+            label="Имя пользователя"
+            name="username"
+            autoComplete="username"
+            autoFocus
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="normal"
+            required
+            fullWidth
+            id="email"
+            label="Email адрес"
+            name="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            margin="normal"
+            required
+            fullWidth
+            name="password"
+            label="Пароль"
+            type="password"
+            id="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            sx={{ mb: 3 }}
+          />
+          <Button
+            type="submit"
+            fullWidth
+            variant="contained"
+            size="large"
+            sx={{ 
+              py: 1.5,
+              fontSize: '1.1rem',
+              fontWeight: 'bold'
+            }}
+          >
+            Зарегистрироваться
+          </Button>
+          {message && (
+            <Alert severity={isError ? 'error' : 'success'} sx={{ mt: 3 }}>
+              {message}
+            </Alert>
+          )}
+        </Box>
       </Box>
     </Box>
   );

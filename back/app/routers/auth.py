@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import UserModel
 from ..schemas import UserCreate, UserLogin, UserResponse, Token
+from ..activity_logger import log_user_login
 
 router = APIRouter(tags=["auth"])
 
@@ -66,6 +67,18 @@ def login_for_access_token(user_data: UserLogin, db: Session = Depends(get_db)):
     access_token = create_access_token(
         data={"sub": str(db_user.id)}, expires_delta=access_token_expires
     )
+    
+    # Логируем вход пользователя
+    try:
+        log_user_login(
+            db=db,
+            user_id=db_user.id,
+            username=db_user.username
+        )
+    except Exception as e:
+        # Не прерываем вход, если не удалось записать в журнал
+        pass
+    
     return {"access_token": access_token, "token_type": "bearer"}
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):

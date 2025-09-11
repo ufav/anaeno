@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from .models import PermissionLevel, ResourceType, ActionType
+
 class UserCreate(BaseModel):
     username: str
     email: str
@@ -49,8 +51,22 @@ class FileResponse(BaseModel):
     current_version: int
     created_at: datetime
     created_by_user_id: UUID
+    
+    # Метаданные файла
+    description: Optional[str] = None
+    tags: Optional[str] = None
+    file_type: Optional[str] = None
+    author: Optional[str] = None
+    modified_at: Optional[datetime] = None
+    modified_by_user_id: Optional[UUID] = None
+    
     class Config:
         from_attributes = True
+
+class FileMetadataUpdate(BaseModel):
+    description: Optional[str] = None
+    tags: Optional[str] = None
+    author: Optional[str] = None
 
 class FileVersionResponse(BaseModel):
     id: UUID
@@ -75,3 +91,68 @@ class DirectoryResponse(BaseModel):
     created_at: datetime
     class Config:
         from_attributes = True
+
+# Схемы для прав доступа
+class PermissionCreate(BaseModel):
+    user_id: UUID
+    resource_type: ResourceType
+    resource_id: UUID
+    permission_level: PermissionLevel
+    expires_at: Optional[datetime] = None
+
+class PermissionUpdate(BaseModel):
+    permission_level: PermissionLevel
+    expires_at: Optional[datetime] = None
+
+class PermissionResponse(BaseModel):
+    id: UUID
+    user_id: UUID
+    resource_type: ResourceType
+    resource_id: UUID
+    permission_level: PermissionLevel
+    granted_by_user_id: UUID
+    granted_at: datetime
+    expires_at: Optional[datetime]
+    class Config:
+        from_attributes = True
+
+class UserPermissionResponse(BaseModel):
+    user_id: UUID
+    username: str
+    email: str
+    permission_level: PermissionLevel
+    granted_at: datetime
+    expires_at: Optional[datetime]
+    class Config:
+        from_attributes = True
+
+class ActivityLogResponse(BaseModel):
+    id: UUID
+    user_id: UUID
+    username: str
+    action_type: ActionType
+    resource_type: ResourceType
+    resource_id: UUID
+    resource_name: str
+    description: Optional[str]
+    details: Optional[str]
+    ip_address: Optional[str]
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class ActivityLogCreate(BaseModel):
+    action_type: ActionType
+    resource_type: ResourceType
+    resource_id: UUID
+    resource_name: str
+    description: Optional[str] = None
+    details: Optional[str] = None
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+
+class ActivityLogListResponse(BaseModel):
+    activities: list[ActivityLogResponse]
+    total: int
+    page: int
+    page_size: int

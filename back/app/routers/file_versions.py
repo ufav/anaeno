@@ -7,12 +7,43 @@ import os
 from datetime import datetime
 
 from ..database import get_db
-from ..models import FileModel, FileVersionModel, ProjectModel, UserModel
+from ..models import FileModel, FileVersionModel, ProjectModel, UserModel, PermissionLevel, ResourceType
 from ..schemas import FileVersionResponse
 from .auth import get_current_user
 from .files import MINIO_CLIENT, MINIO_BUCKET
+from ..permissions import get_user_permission
 
 router = APIRouter()
+
+def check_project_access(db: Session, project_id: UUID, current_user: UserModel):
+    """Проверяет права доступа пользователя к проекту"""
+    # Сначала проверяем, существует ли проект
+    project = db.query(ProjectModel).filter(ProjectModel.id == project_id).first()
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Проект не найден"
+        )
+    
+    # Если пользователь - создатель проекта
+    if project.created_by_user_id == current_user.id:
+        return project
+    
+    # Проверяем права доступа
+    permission = get_user_permission(
+        db=db,
+        user_id=current_user.id,
+        resource_type=ResourceType.PROJECT,
+        resource_id=project_id
+    )
+    
+    if not permission or permission == PermissionLevel.NO_ACCESS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="У вас нет прав доступа к этому проекту"
+        )
+    
+    return project
 
 @router.get("/{project_id}/files/{file_id}/versions", response_model=list[FileVersionResponse])
 def get_file_versions(
@@ -23,15 +54,8 @@ def get_file_versions(
 ):
     """Получить все версии файла"""
     # Проверяем, что проект существует и принадлежит пользователю
-    project = db.query(ProjectModel).filter(
-        ProjectModel.id == project_id,
-        ProjectModel.created_by_user_id == current_user.id
-    ).first()
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Проект не найден или у вас нет прав доступа"
-        )
+    # Проверяем права доступа к проекту
+    project = check_project_access(db, project_id, current_user)
     
     # Проверяем, что файл существует и принадлежит проекту
     file_record = db.query(FileModel).filter(
@@ -60,18 +84,10 @@ def create_file_version(
     db: Session = Depends(get_db)
 ):
     """Создать новую версию файла"""
-    print(f"📤 Создание новой версии файла {file.filename} для файла {file_id}")
     
     # Проверяем, что проект существует и принадлежит пользователю
-    project = db.query(ProjectModel).filter(
-        ProjectModel.id == project_id,
-        ProjectModel.created_by_user_id == current_user.id
-    ).first()
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Проект не найден или у вас нет прав доступа"
-        )
+    # Проверяем права доступа к проекту
+    project = check_project_access(db, project_id, current_user)
     
     # Проверяем, что файл существует и принадлежит проекту
     file_record = db.query(FileModel).filter(
@@ -119,7 +135,6 @@ def create_file_version(
         db.commit()
         db.refresh(new_version)
         
-        print(f"✅ Версия {new_version_number} файла {file.filename} успешно создана")
         return new_version
         
     except Exception as e:
@@ -136,15 +151,8 @@ def download_file_version(
 ):
     """Скачать конкретную версию файла"""
     # Проверяем, что проект существует и принадлежит пользователю
-    project = db.query(ProjectModel).filter(
-        ProjectModel.id == project_id,
-        ProjectModel.created_by_user_id == current_user.id
-    ).first()
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Проект не найден или у вас нет прав доступа"
-        )
+    # Проверяем права доступа к проекту
+    project = check_project_access(db, project_id, current_user)
     
     # Проверяем, что файл существует и принадлежит проекту
     file_record = db.query(FileModel).filter(
@@ -188,18 +196,10 @@ def restore_file_version(
     db: Session = Depends(get_db)
 ):
     """Восстановить файл до указанной версии"""
-    print(f"🔄 Восстановление файла {file_id} до версии {version_id}")
     
     # Проверяем, что проект существует и принадлежит пользователю
-    project = db.query(ProjectModel).filter(
-        ProjectModel.id == project_id,
-        ProjectModel.created_by_user_id == current_user.id
-    ).first()
-    if not project:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Проект не найден или у вас нет прав доступа"
-        )
+    # Проверяем права доступа к проекту
+    project = check_project_access(db, project_id, current_user)
     
     # Проверяем, что файл существует и принадлежит проекту
     file_record = db.query(FileModel).filter(
@@ -260,7 +260,6 @@ def restore_file_version(
         db.commit()
         db.refresh(new_version)
         
-        print(f"✅ Файл {file_record.name} восстановлен до версии {version_record.version_number} (новая версия: {new_version_number})")
         return {"message": f"Файл восстановлен до версии {version_record.version_number}", "new_version": new_version_number}
         
     except Exception as e:
